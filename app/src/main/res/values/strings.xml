@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Miuix Detector</string>
+
+    <!-- Actions -->
+    <string name="action_scan">Scan</string>
+    <string name="action_rescan">Rescan</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_share">Share</string>
+    <string name="action_search">Search</string>
+    <string name="search_hint">Filter by name or package</string>
+
+    <!-- Home -->
+    <string name="empty_title">No scan yet</string>
+    <string name="empty_desc">Scan the installed apps for the miuix UI library (compose-miuix-ui/miuix). The detector itself is built with miuix, so it is found by the very same signatures — nothing is special-cased.</string>
+    <string name="empty_button">Start scan</string>
+    <string name="scanning">Scanning %1$d / %2$d</string>
+    <string name="scanning_current">Currently: %1$s</string>
+    <string name="scan_cancelled">Scan cancelled</string>
+    <string name="group_confirmed">Confirmed · %1$d</string>
+    <string name="group_suspected">Suspected · %1$d</string>
+    <string name="badge_confirmed">Confirmed</string>
+    <string name="badge_suspected">Suspected</string>
+    <string name="tag_system">System</string>
+    <string name="clean_summary">%1$d more apps scanned, no miuix signature found</string>
+    <string name="cached_tag">cache</string>
+    <string name="stale_title">Settings changed</string>
+    <string name="stale_desc">Scan strategy or scope has changed. Rescan to apply the new settings.</string>
+    <string name="self_note_title">This detector uses miuix too</string>
+    <string name="self_note_desc">It appears in its own scan result — found purely by signature, its package name is never special-cased.</string>
+
+    <!-- Detail -->
+    <string name="section_features">Matched signatures</string>
+    <string name="section_apk">APK info</string>
+    <string name="section_actions">Actions</string>
+    <string name="hit_summary">×%1$d in %2$s</string>
+    <string name="field_package">Package</string>
+    <string name="field_version">Version</string>
+    <string name="field_confidence">Confidence</string>
+    <string name="field_min_sdk">Min SDK</string>
+    <string name="field_target_sdk">Target SDK</string>
+    <string name="field_installer">Installer</string>
+    <string name="field_installed_on">First installed</string>
+    <string name="field_updated_on">Last updated</string>
+    <string name="field_apk_path">APK path</string>
+    <string name="field_apk_size">APK size</string>
+    <string name="field_splits">Splits</string>
+    <string name="field_scan_time">Scan time</string>
+    <string name="action_rescan_app">Rescan this app</string>
+    <string name="action_share_detail">Share details</string>
+    <string name="not_available">N/A</string>
+
+    <!-- Signature names -->
+    <string name="sig_dex_descriptor">miuix class descriptors (DEX)</string>
+    <string name="sig_pkg_slashed">miuix package string, slashed form (Compose source info)</string>
+    <string name="sig_pkg_dotted">miuix package string, dotted form (Kotlin metadata)</string>
+    <string name="sig_nav_keys">miuix-nav metadata keys</string>
+    <string name="sig_blend_shader">miuix-blur/material shader cache keys</string>
+    <string name="sig_glass_shader">miuix-glass/material glass shader keys</string>
+    <string name="sig_edge_stroke">miuix-material edge-stroke shader key</string>
+    <string name="sig_repo_url">miuix repository URL reference</string>
+    <string name="sig_generic">miuix-related strings (case-insensitive)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_scan_section">Scanning</string>
+    <string name="settings_include_system">Include system apps</string>
+    <string name="settings_include_system_desc">Also scan preinstalled apps (slower, larger list)</string>
+    <string name="settings_strategy">Scan strategy</string>
+    <string name="strategy_dex">DEX only</string>
+    <string name="strategy_dex_desc">Fastest: class files only</string>
+    <string name="strategy_balanced">Balanced</string>
+    <string name="strategy_balanced_desc">DEX + resources, all splits (recommended)</string>
+    <string name="strategy_full">Full</string>
+    <string name="strategy_full_desc">Everything: all entries, assets and native libs</string>
+    <string name="settings_cache">Use scan cache</string>
+    <string name="settings_cache_desc">Reuse results for apps that did not change</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_desc">%1$d entries</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="settings_export_section">Export</string>
+    <string name="settings_export">Export report</string>
+    <string name="settings_export_desc">Share a text report of the last scan</string>
+    <string name="export_nothing">Nothing to export yet — run a scan first</string>
+    <string name="settings_about_section">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_license">License</string>
+    <string name="about_license_value">GPL-3.0</string>
+    <string name="about_source">Source code</string>
+    <string name="about_miuix">Built with miuix</string>
+    <string name="about_miuix_value">top.yukonga.miuix.kmp 0.9.4</string>
+
+    <!-- Report -->
+    <string name="report_title">miuix-detector scan report</string>
+    <string name="report_generated">Generated: %1$s</string>
+    <string name="report_strategy">Strategy: %1$s</string>
+    <string name="report_scope">Scope: %1$s</string>
+    <string name="report_scope_user">User apps only</string>
+    <string name="report_scope_all">User + system apps</string>
+    <string name="report_summary">Apps scanned: %1$d · detected: %2$d</string>
+    <string name="share_via">Share report via</string>
+</resources>

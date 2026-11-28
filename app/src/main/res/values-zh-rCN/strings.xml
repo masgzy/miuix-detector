@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Miuix 检测器</string>
+
+    <!-- Actions -->
+    <string name="action_scan">扫描</string>
+    <string name="action_rescan">重新扫描</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_settings">设置</string>
+    <string name="action_back">返回</string>
+    <string name="action_share">分享</string>
+    <string name="action_search">搜索</string>
+    <string name="search_hint">按名称或包名筛选</string>
+
+    <!-- Home -->
+    <string name="empty_title">尚未扫描</string>
+    <string name="empty_desc">扫描设备上已安装的应用，检测是否使用 miuix UI 库（compose-miuix-ui/miuix）。检测器自身也使用 miuix 构建，会被同一套特征检出——没有任何特殊处理。</string>
+    <string name="empty_button">开始扫描</string>
+    <string name="scanning">正在扫描 %1$d / %2$d</string>
+    <string name="scanning_current">当前：%1$s</string>
+    <string name="scan_cancelled">已取消扫描</string>
+    <string name="group_confirmed">确认 · %1$d</string>
+    <string name="group_suspected">疑似 · %1$d</string>
+    <string name="badge_confirmed">确认</string>
+    <string name="badge_suspected">疑似</string>
+    <string name="tag_system">系统应用</string>
+    <string name="clean_summary">其余 %1$d 个应用已扫描，未发现 miuix 特征</string>
+    <string name="cached_tag">缓存</string>
+    <string name="stale_title">设置已变更</string>
+    <string name="stale_desc">扫描策略或范围已变更，重新扫描以应用新设置。</string>
+    <string name="self_note_title">本检测器同样使用 miuix</string>
+    <string name="self_note_desc">它会出现在自己的扫描结果中——纯粹由特征检出，从不对其包名做任何特殊处理。</string>
+
+    <!-- Detail -->
+    <string name="section_features">命中特征</string>
+    <string name="section_apk">APK 信息</string>
+    <string name="section_actions">操作</string>
+    <string name="hit_summary">×%1$d（%2$s）</string>
+    <string name="field_package">包名</string>
+    <string name="field_version">版本</string>
+    <string name="field_confidence">判定</string>
+    <string name="field_min_sdk">最低 SDK</string>
+    <string name="field_target_sdk">目标 SDK</string>
+    <string name="field_installer">安装来源</string>
+    <string name="field_installed_on">首次安装</string>
+    <string name="field_updated_on">最近更新</string>
+    <string name="field_apk_path">APK 路径</string>
+    <string name="field_apk_size">APK 大小</string>
+    <string name="field_splits">分包数量</string>
+    <string name="field_scan_time">扫描耗时</string>
+    <string name="action_rescan_app">重新扫描此应用</string>
+    <string name="action_share_detail">分享详情</string>
+    <string name="not_available">不可用</string>
+
+    <!-- Signature names -->
+    <string name="sig_dex_descriptor">miuix 类描述符（DEX）</string>
+    <string name="sig_pkg_slashed">miuix 包名字符串，斜杠形式（Compose source info）</string>
+    <string name="sig_pkg_dotted">miuix 包名字符串，点分形式（Kotlin 元数据）</string>
+    <string name="sig_nav_keys">miuix-nav 导航元数据键</string>
+    <string name="sig_blend_shader">miuix-blur/material 着色器缓存键</string>
+    <string name="sig_glass_shader">miuix-glass/material 玻璃着色器键</string>
+    <string name="sig_edge_stroke">miuix-material 边缘描边着色器键</string>
+    <string name="sig_repo_url">miuix 仓库 URL 引用</string>
+    <string name="sig_generic">miuix 相关字符串（大小写不敏感）</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_scan_section">扫描</string>
+    <string name="settings_include_system">包含系统应用</string>
+    <string name="settings_include_system_desc">同时扫描预装应用（更慢，列表更长）</string>
+    <string name="settings_strategy">扫描策略</string>
+    <string name="strategy_dex">仅 DEX</string>
+    <string name="strategy_dex_desc">最快：只查类文件</string>
+    <string name="strategy_balanced">均衡</string>
+    <string name="strategy_balanced_desc">DEX + 资源 + 全部分包（推荐）</string>
+    <string name="strategy_full">全量</string>
+    <string name="strategy_full_desc">全部条目、assets 与原生库</string>
+    <string name="settings_cache">使用扫描缓存</string>
+    <string name="settings_cache_desc">未变更的应用复用上次结果</string>
+    <string name="settings_clear_cache">清除缓存</string>
+    <string name="settings_clear_cache_desc">%1$d 条记录</string>
+    <string name="cache_cleared">缓存已清除</string>
+    <string name="settings_export_section">导出</string>
+    <string name="settings_export">导出报告</string>
+    <string name="settings_export_desc">以文本报告分享上次扫描结果</string>
+    <string name="export_nothing">暂无可导出内容——请先执行一次扫描</string>
+    <string name="settings_about_section">关于</string>
+    <string name="about_version">版本</string>
+    <string name="about_license">许可证</string>
+    <string name="about_license_value">GPL-3.0</string>
+    <string name="about_source">源代码</string>
+    <string name="about_miuix">基于 miuix 构建</string>
+    <string name="about_miuix_value">top.yukonga.miuix.kmp 0.9.4</string>
+
+    <!-- Report -->
+    <string name="report_title">miuix-detector 扫描报告</string>
+    <string name="report_generated">生成时间：%1$s</string>
+    <string name="report_strategy">策略：%1$s</string>
+    <string name="report_scope">范围：%1$s</string>
+    <string name="report_scope_user">仅用户应用</string>
+    <string name="report_scope_all">用户 + 系统应用</string>
+    <string name="report_summary">已扫描应用：%1$d · 检出：%2$d</string>
+    <string name="share_via">分享报告</string>
+</resources>
