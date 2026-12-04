@@ -26,8 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.masgzy.miuixdetector.R
 import io.github.masgzy.miuixdetector.data.AppScanResult
+import io.github.masgzy.miuixdetector.data.BadgeSize
 import io.github.masgzy.miuixdetector.data.Confidence
 import io.github.masgzy.miuixdetector.data.ScanConfig
+import io.github.masgzy.miuixdetector.data.displayVersion
 import io.github.masgzy.miuixdetector.ui.ScanViewModel.Phase
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -39,6 +41,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
@@ -48,10 +51,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun HomeScreen(
     state: ScanViewModel.UiState,
     config: ScanConfig,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
     onStartScan: () -> Unit,
     onCancelScan: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPicker: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     Scaffold(
@@ -60,6 +66,12 @@ fun HomeScreen(
                 title = stringResource(R.string.app_name),
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    IconButton(onClick = onOpenPicker) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_apps),
+                            contentDescription = stringResource(R.string.picker_title),
+                        )
+                    }
                     IconButton(onClick = { if (state.phase != Phase.SCANNING) onStartScan() }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
@@ -77,12 +89,14 @@ fun HomeScreen(
         },
     ) { padding ->
         when (state.phase) {
-            Phase.IDLE -> IdleContent(padding, onStartScan)
+            Phase.IDLE -> IdleContent(padding, onStartScan, onOpenPicker)
             Phase.SCANNING -> ScanningContent(padding, state, onCancelScan)
             Phase.DONE, Phase.CANCELLED -> ResultsContent(
                 padding = padding,
                 state = state,
                 config = config,
+                normalizeVersion = normalizeVersion,
+                badgeSize = badgeSize,
                 scrollBehavior = scrollBehavior,
                 onOpenDetail = onOpenDetail,
                 onStartScan = onStartScan,
@@ -92,7 +106,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit) {
+private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit, onOpenPicker: () -> Unit) {
     Column(
         modifier = Modifier
             .padding(padding)
@@ -102,7 +116,7 @@ private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit) {
     ) {
         Spacer(Modifier.height(48.dp))
         Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
+            painter = painterResource(R.drawable.ic_logo_blue),
             contentDescription = null,
             modifier = Modifier.size(96.dp),
         )
@@ -114,20 +128,12 @@ private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit) {
             style = MiuixTheme.textStyles.headline1,
         )
         Spacer(Modifier.height(8.dp))
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        ) {
             Text(
                 text = stringResource(R.string.empty_desc),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.self_note_title),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = stringResource(R.string.self_note_desc),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onBackgroundVariant,
             )
@@ -136,6 +142,11 @@ private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit) {
         Button(onClick = onStartScan) {
             Text(text = stringResource(R.string.empty_button))
         }
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            text = stringResource(R.string.picker_pick_and_scan),
+            onClick = onOpenPicker,
+        )
     }
 }
 
@@ -184,6 +195,8 @@ private fun ResultsContent(
     padding: PaddingValues,
     state: ScanViewModel.UiState,
     config: ScanConfig,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
     scrollBehavior: top.yukonga.miuix.kmp.basic.ScrollBehavior,
     onOpenDetail: (String) -> Unit,
     onStartScan: () -> Unit,
@@ -274,7 +287,7 @@ private fun ResultsContent(
                                 if (index > 0) {
                                     ItemDivider()
                                 }
-                                ResultRow(result = result, onOpenDetail = onOpenDetail)
+                                ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
                             }
                         }
                     }
@@ -291,7 +304,7 @@ private fun ResultsContent(
                                 if (index > 0) {
                                     ItemDivider()
                                 }
-                                ResultRow(result = result, onOpenDetail = onOpenDetail)
+                                ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
                             }
                         }
                     }
@@ -317,6 +330,7 @@ private fun NoticeCard(title: String, description: String, actionText: String, o
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         if (description.isNotEmpty()) {
@@ -335,23 +349,33 @@ private fun NoticeCard(title: String, description: String, actionText: String, o
 }
 
 @Composable
-private fun ResultRow(result: AppScanResult, onOpenDetail: (String) -> Unit) {
+private fun ResultRow(
+    result: AppScanResult,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
+    onOpenDetail: (String) -> Unit,
+) {
     val systemTag = stringResource(R.string.tag_system)
     val summary = buildString {
         append(result.packageName)
-        result.versionName?.let { append("  ·  v").append(it) }
+        val version = displayVersion(result.versionName, normalizeVersion)
+        if (version.isNotEmpty()) append("  ·  ").append(version)
         if (result.isSystem) append("  ·  ").append(systemTag)
     }
     BasicComponent(
         title = result.label,
         summary = summary,
-        startAction = { AppIcon(packageName = result.packageName) },
+        startAction = {
+            Row(modifier = Modifier.padding(end = 6.dp)) {
+                AppIcon(packageName = result.packageName)
+            }
+        },
         endActions = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ConfidenceBadge(confidence = result.confidence)
+                ConfidenceBadge(confidence = result.confidence, size = badgeSize)
             }
         },
         onClick = { onOpenDetail(result.packageName) },

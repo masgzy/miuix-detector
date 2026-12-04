@@ -8,7 +8,8 @@ import java.io.File
 /**
  * On-disk JSON cache of per-app scan results, keyed by
  * `pkg@versionCode@lastUpdateTime@strategy` — so an entry is reused only while the app
- * has not been updated/reinstalled and the strategy stays the same.
+ * has not been updated/reinstalled and the strategy stays the same. Persisted every
+ * 20 puts, bounded to 800 entries (oldest evicted first).
  */
 class ResultCache(private val context: Context) {
 
@@ -29,10 +30,10 @@ class ResultCache(private val context: Context) {
             "$packageName@$versionCode@$lastUpdateTime@${strategy.name}"
     }
 
-    fun get(key: String): AppScanResult? = synchronized(lock) {
+    operator fun get(key: String): AppScanResult? = synchronized(lock) {
         ensureLoaded()
-        entries[key]?.let { entry ->
-            runCatching { appScanResultFromJson(entry) }.getOrNull()?.second
+        entries[key]?.let { json ->
+            appScanResultFromJson(json)?.second
         }
     }
 
@@ -48,7 +49,6 @@ class ResultCache(private val context: Context) {
         }
     }
 
-    /** Persists pending changes right away (e.g. when a scan finishes). */
     fun flush() = synchronized(lock) {
         ensureLoaded()
         persist()
@@ -61,22 +61,22 @@ class ResultCache(private val context: Context) {
         persist()
     }
 
-    fun size(): Int = synchronized(lock) {
-        ensureLoaded()
-        entries.size
-    }
+    val size: Int
+        get() = synchronized(lock) {
+            ensureLoaded()
+            entries.size
+        }
 
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
         runCatching {
             if (file.exists()) {
-                val root = JSONObject(file.readText())
-                val arr = root.optJSONArray("results") ?: JSONArray()
-                for (i in 0 until arr.length()) {
-                    val entry = arr.getJSONObject(i)
-                    val key = entry.optString("key")
-                    if (key.isNotEmpty()) entries[key] = entry
+                val array = JSONObject(file.readText()).optJSONArray("results") ?: JSONArray()
+                for (i in 0 until array.length()) {
+                    val o = array.getJSONObject(i)
+                    val key = o.optString("key")
+                    if (key.isNotEmpty()) entries[key] = o
                 }
             }
         }
@@ -86,11 +86,11 @@ class ResultCache(private val context: Context) {
         if (!dirty) return
         dirty = false
         runCatching {
-            val arr = JSONArray()
-            entries.values.forEach { arr.put(it) }
-            val root = JSONObject().put("version", 1).put("results", arr)
+            val array = JSONArray()
+            entries.values.forEach { array.put(it) }
+            val json = JSONObject().put("version", 1).put("results", array)
             file.parentFile?.mkdirs()
-            file.writeText(root.toString())
+            file.writeText(json.toString())
         }
     }
 }

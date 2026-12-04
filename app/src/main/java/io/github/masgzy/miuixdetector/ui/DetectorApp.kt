@@ -15,18 +15,20 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.masgzy.miuixdetector.data.ScanConfig
 
 sealed interface Screen {
     data object Home : Screen
     data class Detail(val packageName: String) : Screen
     data object Settings : Screen
+    data object AppPicker : Screen
 }
 
 @Composable
 fun DetectorApp(viewModel: ScanViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
     val config by viewModel.config.collectAsState()
+    val normalizeVersion by viewModel.normalizeVersion.collectAsState()
+    val badgeSize by viewModel.badgeSize.collectAsState()
     val backStack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val current = backStack.last()
 
@@ -50,15 +52,20 @@ fun DetectorApp(viewModel: ScanViewModel = viewModel()) {
             is Screen.Home -> HomeScreen(
                 state = state,
                 config = config,
-                onStartScan = viewModel::startScan,
+                normalizeVersion = normalizeVersion,
+                badgeSize = badgeSize,
+                onStartScan = { viewModel.startScan() },
                 onCancelScan = viewModel::cancelScan,
                 onOpenDetail = { backStack.add(Screen.Detail(it)) },
                 onOpenSettings = { backStack.add(Screen.Settings) },
+                onOpenPicker = { backStack.add(Screen.AppPicker) },
             )
 
             is Screen.Detail -> DetailScreen(
                 packageName = screen.packageName,
                 state = state,
+                normalizeVersion = normalizeVersion,
+                badgeSize = badgeSize,
                 onBack = { backStack.removeLastOrNull() },
                 onRescan = viewModel::rescanPackage,
             )
@@ -66,6 +73,14 @@ fun DetectorApp(viewModel: ScanViewModel = viewModel()) {
             is Screen.Settings -> SettingsScreen(
                 viewModel = viewModel,
                 onBack = { backStack.removeLastOrNull() },
+            )
+
+            is Screen.AppPicker -> AppPickerScreen(
+                onBack = { backStack.removeLastOrNull() },
+                onStartScan = { selection ->
+                    backStack.removeLastOrNull()
+                    viewModel.startScan(selection)
+                },
             )
         }
     }

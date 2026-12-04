@@ -14,7 +14,7 @@
 
     <!-- Home -->
     <string name="empty_title">尚未扫描</string>
-    <string name="empty_desc">扫描设备上已安装的应用，检测是否使用 miuix UI 库（compose-miuix-ui/miuix）。检测器自身也使用 miuix 构建，会被同一套特征检出——没有任何特殊处理。</string>
+    <string name="empty_desc">扫描设备上已安装的应用，检测是否使用 miuix UI 库（compose-miuix-ui/miuix）。支持全量扫描或选择部分应用扫描，特征对代码混淆免疫。</string>
     <string name="empty_button">开始扫描</string>
     <string name="scanning">正在扫描 %1$d / %2$d</string>
     <string name="scanning_current">当前：%1$s</string>
@@ -23,19 +23,30 @@
     <string name="group_suspected">疑似 · %1$d</string>
     <string name="badge_confirmed">确认</string>
     <string name="badge_suspected">疑似</string>
+    <string name="badge_size_small">胶囊：小</string>
+    <string name="badge_size_medium">胶囊：中</string>
+    <string name="badge_size_large">胶囊：大</string>
     <string name="tag_system">系统应用</string>
     <string name="clean_summary">其余 %1$d 个应用已扫描，未发现 miuix 特征</string>
     <string name="cached_tag">缓存</string>
     <string name="stale_title">设置已变更</string>
     <string name="stale_desc">扫描策略或范围已变更，重新扫描以应用新设置。</string>
-    <string name="self_note_title">本检测器同样使用 miuix</string>
-    <string name="self_note_desc">它会出现在自己的扫描结果中——纯粹由特征检出，从不对其包名做任何特殊处理。</string>
+
+    <!-- App picker -->
+    <string name="picker_title">选择应用</string>
+    <string name="picker_pick_and_scan">选择应用扫描…</string>
+    <string name="picker_search">按名称或包名筛选</string>
+    <string name="picker_selected_count">已选 %1$d 个应用</string>
+    <string name="picker_show_system">显示 / 隐藏系统应用</string>
+    <string name="picker_start">开始扫描</string>
+    <string name="picker_toggle_all">全选 / 全不选</string>
 
     <!-- Detail -->
     <string name="section_features">命中特征</string>
     <string name="section_apk">APK 信息</string>
     <string name="section_actions">操作</string>
     <string name="hit_summary">×%1$d（%2$s）</string>
+    <string name="hit_summary_samples">×%1$d（%2$s）· %3$s</string>
     <string name="field_package">包名</string>
     <string name="field_version">版本</string>
     <string name="field_confidence">判定</string>
@@ -61,7 +72,8 @@
     <string name="sig_glass_shader">miuix-glass/material 玻璃着色器键</string>
     <string name="sig_edge_stroke">miuix-material 边缘描边着色器键</string>
     <string name="sig_repo_url">miuix 仓库 URL 引用</string>
-    <string name="sig_generic">miuix 相关字符串（大小写不敏感）</string>
+    <string name="sig_author_ref">miuix 作者名引用（YuKongA）</string>
+    <string name="sig_compose_keys">miuix Composable 组合键（免疫混淆）</string>
 
     <!-- Settings -->
     <string name="settings_title">设置</string>
@@ -80,6 +92,10 @@
     <string name="settings_clear_cache">清除缓存</string>
     <string name="settings_clear_cache_desc">%1$d 条记录</string>
     <string name="cache_cleared">缓存已清除</string>
+
+    <string name="settings_display_section">显示</string>
+    <string name="settings_normalize_version">规范版本号显示</string>
+    <string name="settings_normalize_version_desc">去掉应用自带的前导 v，避免出现“vv2.30”</string>
     <string name="settings_export_section">导出</string>
     <string name="settings_export">导出报告</string>
     <string name="settings_export_desc">以文本报告分享上次扫描结果</string>
@@ -99,6 +115,7 @@
     <string name="report_scope">范围：%1$s</string>
     <string name="report_scope_user">仅用户应用</string>
     <string name="report_scope_all">用户 + 系统应用</string>
+    <string name="report_scope_selected">已选 %1$d 个应用</string>
     <string name="report_summary">已扫描应用：%1$d · 检出：%2$d</string>
     <string name="share_via">分享报告</string>
 </resources>

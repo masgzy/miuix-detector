@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.masgzy.miuixdetector.R
 import io.github.masgzy.miuixdetector.data.AppScanResult
+import io.github.masgzy.miuixdetector.data.BadgeSize
+import io.github.masgzy.miuixdetector.data.SignatureHit
+import io.github.masgzy.miuixdetector.data.displayVersion
 import io.github.masgzy.miuixdetector.util.Report
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -45,6 +48,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun DetailScreen(
     packageName: String,
     state: ScanViewModel.UiState,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
     onBack: () -> Unit,
     onRescan: (String, (AppScanResult?) -> Unit) -> Unit,
 ) {
@@ -86,6 +91,7 @@ fun DetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
+                    insideMargin = PaddingValues(16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(packageName = result.packageName, size = 56.dp)
@@ -103,7 +109,7 @@ fun DetailScreen(
                                 color = MiuixTheme.colorScheme.onBackgroundVariant,
                             )
                             Spacer(Modifier.height(6.dp))
-                            ConfidenceBadge(confidence = result.confidence)
+                            ConfidenceBadge(confidence = result.confidence, size = badgeSize)
                         }
                     }
                 }
@@ -121,6 +127,7 @@ fun DetailScreen(
                             text = stringResource(R.string.not_available),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            modifier = Modifier.padding(16.dp),
                         )
                     } else {
                         result.hits.forEachIndexed { index, hit ->
@@ -129,11 +136,7 @@ fun DetailScreen(
                             }
                             BasicComponent(
                                 title = signatureName(hit.signatureId),
-                                summary = stringResource(
-                                    R.string.hit_summary,
-                                    hit.total,
-                                    hit.files.keys.joinToString(", "),
-                                ),
+                                summary = hitSummaryText(hit),
                             )
                         }
                     }
@@ -147,9 +150,10 @@ fun DetailScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 ) {
+                    val version = displayVersion(result.versionName, normalizeVersion).ifEmpty { "?" }
                     InfoRow(
                         label = stringResource(R.string.field_version),
-                        value = "${result.versionName ?: "?"} (${result.versionCode})",
+                        value = "$version (${result.versionCode})",
                     )
                     ItemDivider()
                     InfoRow(
@@ -221,7 +225,7 @@ fun DetailScreen(
                         onClick = {
                             Report.shareText(
                                 context,
-                                Report.detailText(context, result),
+                                Report.detailText(context, result, normalizeVersion),
                                 context.getString(R.string.action_share),
                             )
                         },
@@ -229,6 +233,17 @@ fun DetailScreen(
                 }
             }
         }
+    }
+}
+
+/** "×N in files" — with up to 12 sample key names appended for the group-key hit. */
+@Composable
+private fun hitSummaryText(hit: SignatureHit): String {
+    val files = hit.files.keys.joinToString(", ")
+    return if (hit.samples.isEmpty()) {
+        stringResource(R.string.hit_summary, hit.total, files)
+    } else {
+        stringResource(R.string.hit_summary_samples, hit.total, files, hit.samples.joinToString(", "))
     }
 }
 

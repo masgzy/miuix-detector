@@ -4,18 +4,22 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.masgzy.miuixdetector.data.AppScanResult
+import io.github.masgzy.miuixdetector.data.BadgeSize
 import io.github.masgzy.miuixdetector.data.Confidence
 import io.github.masgzy.miuixdetector.data.ResultCache
 import io.github.masgzy.miuixdetector.data.ScanConfig
+import io.github.masgzy.miuixdetector.data.ScanStrategy
 import io.github.masgzy.miuixdetector.data.SettingsStore
 import io.github.masgzy.miuixdetector.data.confidenceRank
 import io.github.masgzy.miuixdetector.engine.ScanEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -28,16 +32,21 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         val currentLabel: String = "",
         /** Detected apps only (CONFIRMED + SUSPECTED), sorted for display. */
         val results: List<AppScanResult> = emptyList(),
-        /** Number of apps scanned so far (all of them, including clean ones). */
+        /** Apps actually scanned in the last finished scan (cache hits included). */
         val scannedTotal: Int = 0,
+        /** How many results were served from the cache this run. */
         val cacheHits: Int = 0,
-        /** Config snapshot taken when the current results were produced. */
+        /** Size of a picker selection, 0 for a full sweep. */
+        val selectedCount: Int = 0,
+        /** Config snapshot used by the last scan; null while none ran. */
         val configUsed: ScanConfig? = null,
         val error: String? = null,
     )
 
     val settingsStore = SettingsStore(app)
     val config: StateFlow<ScanConfig> = settingsStore.config
+    val normalizeVersion: StateFlow<Boolean> = settingsStore.normalizeVersion
+    val badgeSize: StateFlow<BadgeSize> = settingsStore.badgeSize
 
     private val cache = ResultCache(app)
     private val engine = ScanEngine(app, cache)
@@ -47,23 +56,37 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     private var scanJob: Job? = null
 
-    fun startScan() {
+    /**
+     * Starts a full sweep ([selectedPackages] null) or a scan of the selected
+     * packages only. Blank and duplicate entries are dropped.
+     */
+    fun startScan(selectedPackages: Collection<String>? = null) {
         if (_state.value.phase == Phase.SCANNING) return
         val config = settingsStore.config.value
-        _state.value = UiState(phase = Phase.SCANNING, configUsed = config)
+        val selection = selectedPackages
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+        _state.value = UiState(
+            phase = Phase.SCANNING,
+            selectedCount = selection?.size ?: 0,
+            configUsed = config,
+        )
         scanJob = viewModelScope.launch {
             try {
                 engine.scanAll(
                     config = config,
-                    onProgress = { done, total, current ->
-                        _state.update { it.copy(scanned = done, total = total, currentLabel = current) }
+                    packageFilter = selection,
+                    onProgress = { done, total, lastLabel ->
+                        _state.update { it.copy(scanned = done, total = total, currentLabel = lastLabel) }
                     },
                     onResult = { result, fromCache ->
                         if (result.confidence != Confidence.NONE) {
-                            _state.update { s ->
-                                s.copy(results = (s.results + result).sortedWith(
-                                    compareBy({ it.confidenceRank() }, { it.label.lowercase() }),
-                                ))
+                            _state.update {
+                                it.copy(
+                                    results = (it.results + result).sortedWith(
+                                        compareBy({ r -> r.confidenceRank }, { r -> r.label.lowercase(Locale.ROOT) })
+                                    )
+                                )
                             }
                         }
                         if (fromCache) {
@@ -71,20 +94,14 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     },
                 )
-                _state.update { s ->
-                    s.copy(phase = Phase.DONE, scannedTotal = s.scanned)
-                }
+                _state.update { it.copy(phase = Phase.DONE, scannedTotal = it.scanned) }
                 cache.flush()
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 _state.update { it.copy(phase = Phase.CANCELLED, scannedTotal = it.scanned) }
                 cache.flush()
             } catch (e: Exception) {
                 _state.update {
-                    it.copy(
-                        phase = Phase.DONE,
-                        scannedTotal = it.scanned,
-                        error = e.message ?: e.javaClass.simpleName,
-                    )
+                    it.copy(phase = Phase.DONE, scannedTotal = it.scanned, error = e.message ?: e.javaClass.simpleName)
                 }
                 cache.flush()
             }
@@ -95,23 +112,28 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
     }
 
-    /** Rescans a single package bypassing the cache; refreshes its entry in [UiState.results]. */
+    /**
+     * Rescans one app outside a full sweep, replacing its row in the results
+     * (or dropping it when it came back clean), then reports back via [onDone].
+     */
     fun rescanPackage(packageName: String, onDone: (AppScanResult?) -> Unit = {}) {
         viewModelScope.launch {
             val result = runCatching {
                 engine.scanPackage(packageName, settingsStore.config.value)
             }.getOrNull()
             if (result != null) {
-                _state.update { s ->
-                    val merged = if (s.results.any { it.packageName == packageName }) {
-                        s.results.map { if (it.packageName == packageName) result else it }
+                _state.update {
+                    val updated = if (it.results.any { r -> r.packageName == packageName }) {
+                        it.results.map { r -> if (r.packageName == packageName) result else r }
                     } else {
-                        s.results + result
+                        it.results + result
                     }
-                    s.copy(
-                        results = merged
-                            .filter { it.confidence != Confidence.NONE }
-                            .sortedWith(compareBy({ it.confidenceRank() }, { it.label.lowercase() })),
+                    it.copy(
+                        results = updated
+                            .filter { r -> r.confidence != Confidence.NONE }
+                            .sortedWith(
+                                compareBy({ r -> r.confidenceRank }, { r -> r.label.lowercase(Locale.ROOT) })
+                            )
                     )
                 }
                 cache.flush()
@@ -120,15 +142,14 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setStrategy(strategy: io.github.masgzy.miuixdetector.data.ScanStrategy) = settingsStore.setStrategy(strategy)
-
+    fun setStrategy(strategy: ScanStrategy) = settingsStore.setStrategy(strategy)
     fun setIncludeSystem(include: Boolean) = settingsStore.setIncludeSystem(include)
-
     fun setCacheEnabled(enabled: Boolean) = settingsStore.setCacheEnabled(enabled)
+    fun setNormalizeVersion(normalize: Boolean) = settingsStore.setNormalizeVersion(normalize)
+    fun setBadgeSize(size: BadgeSize) = settingsStore.setBadgeSize(size)
 
-    fun clearCache() {
-        cache.clear()
-    }
+    fun clearCache() = cache.clear()
 
-    val cacheSize: Int get() = cache.size()
+    val cacheSize: Int
+        get() = cache.size
 }

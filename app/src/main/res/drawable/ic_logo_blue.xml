@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- hexagon outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M84,54 L69,80.0 L39,80.0 L24,54 L39,28.0 L69,28.0 Z"
+        android:strokeColor="#663482ff"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+    <!-- magnifier glass -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M63,47 a16,16 0 1,0 0.001,0 z"
+        android:strokeColor="#ff3482ff"
+        android:strokeWidth="5" />
+    <!-- check mark -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M40.5,47.5 l4.8,4.8 l8.4,-8.4"
+        android:strokeColor="#ff3482ff"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- magnifier handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M58,60 L70,72"
+        android:strokeColor="#ff3482ff"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round" />
+</vector>

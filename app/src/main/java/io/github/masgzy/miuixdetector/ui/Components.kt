@@ -3,9 +3,12 @@ package io.github.masgzy.miuixdetector.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.masgzy.miuixdetector.R
+import io.github.masgzy.miuixdetector.data.BadgeSize
 import io.github.masgzy.miuixdetector.data.Confidence
 import io.github.masgzy.miuixdetector.util.Report
 import kotlinx.coroutines.Dispatchers
@@ -59,21 +63,35 @@ fun AppIcon(packageName: String, size: Dp = 42.dp) {
     }
 }
 
+/** Size-aware CONFIRMED / SUSPECTED pill shown next to every result row. */
 @Composable
-fun ConfidenceBadge(confidence: Confidence) {
+fun ConfidenceBadge(confidence: Confidence, size: BadgeSize = BadgeSize.MEDIUM) {
+    val (fontSize, height, padding) = when (size) {
+        BadgeSize.SMALL -> Triple(11.sp, 20.dp, 3.dp)
+        BadgeSize.MEDIUM -> Triple(13.sp, 26.dp, 6.dp)
+        BadgeSize.LARGE -> Triple(15.sp, 32.dp, 8.dp)
+    }
     when (confidence) {
-        Confidence.CONFIRMED -> Badge(containerColor = MiuixTheme.colorScheme.primary) {
+        Confidence.CONFIRMED -> Badge(
+            modifier = Modifier.defaultMinSize(minHeight = height),
+            containerColor = MiuixTheme.colorScheme.primary,
+        ) {
             Text(
                 text = stringResource(R.string.badge_confirmed),
-                fontSize = 10.sp,
+                modifier = Modifier.padding(horizontal = padding),
                 color = MiuixTheme.colorScheme.onPrimary,
+                fontSize = fontSize,
             )
         }
-        Confidence.SUSPECTED -> Badge(containerColor = MiuixTheme.colorScheme.secondaryVariant) {
+        Confidence.SUSPECTED -> Badge(
+            modifier = Modifier.defaultMinSize(minHeight = height),
+            containerColor = MiuixTheme.colorScheme.primaryVariant,
+        ) {
             Text(
                 text = stringResource(R.string.badge_suspected),
-                fontSize = 10.sp,
-                color = MiuixTheme.colorScheme.onSecondaryVariant,
+                modifier = Modifier.padding(horizontal = padding),
+                color = MiuixTheme.colorScheme.onPrimaryVariant,
+                fontSize = fontSize,
             )
         }
         Confidence.NONE -> Unit

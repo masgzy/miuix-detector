@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.masgzy.miuixdetector.R
+import io.github.masgzy.miuixdetector.data.BadgeSize
+import io.github.masgzy.miuixdetector.data.Confidence
 import io.github.masgzy.miuixdetector.data.ScanStrategy
 import io.github.masgzy.miuixdetector.util.Report
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -43,6 +45,8 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val config by viewModel.config.collectAsState()
     val state by viewModel.state.collectAsState()
+    val normalizeVersion by viewModel.normalizeVersion.collectAsState()
+    val badgeSize by viewModel.badgeSize.collectAsState()
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     // Bumped after "clear cache" so the entry count summary recomposes.
     var cacheVersion by remember { mutableIntStateOf(0) }
@@ -126,6 +130,43 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
             }
 
             item {
+                SmallTitle(text = stringResource(R.string.settings_display_section))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    SwitchPreference(
+                        checked = normalizeVersion,
+                        onCheckedChange = viewModel::setNormalizeVersion,
+                        title = stringResource(R.string.settings_normalize_version),
+                        summary = stringResource(R.string.settings_normalize_version_desc),
+                    )
+                    ItemDivider()
+                    BadgeSizeRow(
+                        title = stringResource(R.string.badge_size_small),
+                        previewSize = BadgeSize.SMALL,
+                        selected = badgeSize == BadgeSize.SMALL,
+                        onClick = { viewModel.setBadgeSize(BadgeSize.SMALL) },
+                    )
+                    ItemDivider()
+                    BadgeSizeRow(
+                        title = stringResource(R.string.badge_size_medium),
+                        previewSize = BadgeSize.MEDIUM,
+                        selected = badgeSize == BadgeSize.MEDIUM,
+                        onClick = { viewModel.setBadgeSize(BadgeSize.MEDIUM) },
+                    )
+                    ItemDivider()
+                    BadgeSizeRow(
+                        title = stringResource(R.string.badge_size_large),
+                        previewSize = BadgeSize.LARGE,
+                        selected = badgeSize == BadgeSize.LARGE,
+                        onClick = { viewModel.setBadgeSize(BadgeSize.LARGE) },
+                    )
+                }
+            }
+
+            item {
                 SmallTitle(text = stringResource(R.string.settings_export_section))
                 Card(
                     modifier = Modifier
@@ -143,7 +184,7 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             } else {
-                                Report.writeReport(context, state)?.let { file ->
+                                Report.writeReport(context, state, normalizeVersion)?.let { file ->
                                     Report.shareFile(
                                         context,
                                         file,
@@ -164,7 +205,7 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
                         .padding(horizontal = 16.dp),
                 ) {
                     val version = remember {
-                                        try {
+                        try {
                             context.packageManager.getPackageInfo(context.packageName, 0).versionName
                         } catch (e: Exception) {
                             "?"
@@ -201,6 +242,25 @@ private fun StrategyRow(title: String, summary: String, selected: Boolean, onCli
     BasicComponent(
         title = title,
         summary = summary,
+        endActions = {
+            if (selected) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                )
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+/** Like [StrategyRow], but previews the badge size with a live CONFIRMED badge. */
+@Composable
+private fun BadgeSizeRow(title: String, previewSize: BadgeSize, selected: Boolean, onClick: () -> Unit) {
+    BasicComponent(
+        title = title,
+        startAction = { ConfidenceBadge(confidence = Confidence.CONFIRMED, size = previewSize) },
         endActions = {
             if (selected) {
                 Icon(

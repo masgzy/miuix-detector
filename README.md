@@ -11,18 +11,22 @@ An Android app — built with the miuix UI library itself — that scans every i
 ## 功能 / Features
 
 - 🔍 **特征检测**：分层签名（确认 / 疑似），对真实世界 APK（含 R8 混淆构建）实测验证
-- 📂 **三级扫描策略**：仅 DEX（最快）· 均衡（默认，DEX + resources.arsc + 全部分包）· 全量（所有条目）
+- 🔑 **Compose 组合键特征**：332 个 miuix 可组合函数的编译期组合键整数——**免疫任何混淆**，R8 全量混淆 + 树摇后依然命中
+- 🚀 **并行流式引擎**：Aho-Corasick 自动机单遍扫描（每字节一次查表），2–8 并行 worker、1 MiB 流式分块、毫秒级取消
+- ☑️ **应用选择器**：全量扫描或勾选部分应用扫描（搜索、全选、系统应用过滤）
+- 📂 **三级扫描策略**：仅 DEX（最快）· 均衡（默认，DEX + resources.arsc + 全部分包）· 全量（所有条目，含 entry-name 特征）
 - ⚙️ **扫描设置**：包含系统应用开关、策略切换、扫描缓存（未变更应用即时复用）
-- 📋 **详情页**：命中特征明细（每条特征 × 次数 × 所在文件）、完整 APK 信息
+- 🎛️ **显示设置**：胶囊徽章三档大小、版本号规范（避免 “vv2.30”）
+- 📋 **详情页**：命中特征明细（每条特征 × 次数 × 所在文件 + 组合键样例）、完整 APK 信息
 - 📤 **导出分享**：单应用详情分享、整次扫描文本报告导出
 - 🌐 **中英双语**
 - 🧑‍💻 **自检演示**：检测器自身使用 miuix 0.9.4 构建，未混淆发布，它就在检测结果列表里
 
 ## 检测原理 / How detection works
 
-所有特征均为**库内禀字节特征**（类描述符、Kotlin 元数据、导航键、AGSL 着色器缓存键），不包含任何目标应用包名。R8 混淆会重命名类名，但**不会改写字符串常量的值**，因此混淆构建也能命中。
+所有特征均为**库内禀字节特征**（类描述符、Kotlin 元数据、导航键、AGSL 着色器缓存键、作者引用、Compose 组合键），不包含任何目标应用包名。R8 混淆会重命名类名，但**不会改写字符串常量的值，也不会改写整数常量**，因此混淆构建也能命中。
 
-All signatures are intrinsic to the library itself. R8 renames classes but keeps string *values*, so minified builds still match the metadata / shader keys.
+All signatures are intrinsic to the library itself. R8 renames classes but keeps string *values* and integer *literals*, so minified builds still match the metadata / shader / group-key signatures.
 
 | 特征 / Signature | 字节模式 / Pattern | 层级 | 混淆存活 |
 | --- | --- | --- | --- |
@@ -32,14 +36,15 @@ All signatures are intrinsic to the library itself. R8 renames classes but keeps
 | miuix-nav 导航元数据键 | `top.yukonga.miuix.kmp.nav.*`、`miuix-nav-entry-stores:` | 确认 | ✅ |
 | miuix-blur/material 着色器缓存键 | `MiBlendModes*` | 确认 | ✅ |
 | miuix-glass/material 玻璃着色器键 | `MiuixGlass*`、`MiuixEdgeStroke` | 确认 | ✅ |
-| miuix 仓库 URL 引用 | `github.com/compose-miuix-ui/miuix` | 疑似 | ✅ |
-| miuix 相关字符串（大小写不敏感） | `iuix` / `ukong` 片段 | 疑似 | ✅ |
+| miuix Composable 组合键 | 332 个 `const/32` 组合键字面量（验证操作码前缀） | 确认 | ✅ |
+| miuix 仓库 URL 引用 | `github.com/compose-miuix-ui/` | 疑似 | ✅ |
+| miuix 作者引用 | `YuKongA` | 疑似 | ✅ |
 
-**置信度规则**：命中任一确认级特征 → **确认**；仅命中疑似级特征 → **疑似**；否则 → 未检出。
+**置信度规则**：命中任一确认级字符串特征 → **确认**；组合键特征 ≥3 个（大 APK ≥2）独立命中 → **确认**（单个组合键 + 其他确认特征同样确认）；仅命中疑似级特征 → **疑似**；否则 → 未检出。
 
 签名经过 7 个已知 miuix 应用（KernelSU、SukiSU-Nova、NPatch、LSPrivilege、NekoPort、AnythingMobile 等，含 R8 混淆版）与 3 个非 miuix 应用（NewPipe、ReadYou、LibreTube）实测验证：正例全部检出，负例零误报。
 
-**已知局限**：对 miuix-ui 且开启了 R8 且不使用 nav/glass/blur-shader 代码路径的应用（如 AnythingMobile），库内禀特征会被全部树摇/重命名，只能降级为「疑似」——这是纯特征检测的固有边界。
+**已知局限**：对 miuix-ui 且开启 R8 且不使用 nav/glass/blur-shader 代码路径的应用（如 AnythingMobile），字符串特征会被全部树摇/重命名——此时 **Compose 组合键**（整数常量，无法被改名）仍能独立确认检出，只有连组合键都被内联消除的极端构建才会降级为「疑似」。
 
 ## 为什么它能检测出自己 / Self-detection
 

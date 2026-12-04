@@ -2,131 +2,148 @@ package io.github.masgzy.miuixdetector.engine
 
 import io.github.masgzy.miuixdetector.data.ScanStrategy
 import java.io.File
+import java.util.concurrent.CancellationException
 import java.util.zip.ZipFile
 
-/** One raw byte-pattern hit inside a single APK entry. */
-class RawHit(val signatureId: String, val fileLabel: String, val count: Int)
+/** A single piece of raw scan evidence, before aggregation. */
+sealed interface RawEvidence
+
+/** A string/byte pattern hit: `signatureId` seen `count` times inside `fileLabel`. */
+data class RawHit(val signatureId: String, val fileLabel: String, val count: Int) : RawEvidence
+
+/** Distinct Compose group-key literals found inside `fileLabel`. */
+data class RawKeyHits(val fileLabel: String, val keys: Set<Int>) : RawEvidence
 
 /**
- * Byte-level APK scanner. Reads ZIP entries according to the scan strategy and counts
- * miuix signature patterns in their raw bytes.
+ * Scans the entries of a single APK (or split) through the shared [PatternAutomaton].
  *
- * Strategies:
- *  - [ScanStrategy.DEX_ONLY]  : `classes*.dex` of the base APK only (fastest).
- *  - [ScanStrategy.BALANCED]  : dex + `resources.arsc` + `AndroidManifest.xml` of the
- *                               base APK and all installed splits (default).
- *  - [ScanStrategy.FULL]      : every entry of the base APK and all splits (assets,
- *                               native libs, entry names, ...).
+ * Entry *names* are always scanned: the AGSL shader cache files keep their
+ * `MiBlendModes…` / `MiuixGlass…` keys in the file name, so the shader signatures
+ * surface without reading one byte of content. Entry *content* is selected by
+ * [ScanStrategy]: dex only for the base APK, dex + resources.arsc +
+ * AndroidManifest.xml for all APKs, or everything — capped at 256 MiB per entry and
+ * streamed in 1 MiB chunks, with cancellation checked before every chunk.
  */
 object ApkScanner {
 
-    private const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
+    private const val CHUNK_BYTES = 1 shl 20
+    private const val MAX_ENTRY_BYTES = 268435456L
 
-    private val P_DESCRIPTOR = "Ltop/yukonga/miuix/kmp/".toByteArray()
-    private val P_SLASHED = "top/yukonga/miuix/kmp".toByteArray()
-    private val P_DOTTED = "top.yukonga.miuix.kmp".toByteArray()
-    private val P_NAV = "top.yukonga.miuix.kmp.nav.".toByteArray()
-    private val P_NAV_STORES = "miuix-nav-entry-stores:".toByteArray()
-    private val P_BLEND = "MiBlendModes".toByteArray()
-    private val P_GLASS = "MiuixGlass".toByteArray()
-    private val P_EDGE = "MiuixEdgeStroke".toByteArray()
-    private val P_URL = "github.com/compose-miuix-ui/miuix".toByteArray()
-    private val P_IU = "iuix".toByteArray()
-    private val P_KONG = "ukong".toByteArray()
+    /** Label used for evidence found in entry names rather than entry content. */
+    const val ENTRY_NAMES_LABEL = "(entry names)"
 
     private val DEX_NAME = Regex("classes\\d*\\.dex")
 
-    /** Counts non-overlapping occurrences of [pattern] in [data] (stops at [limit]). */
-    fun count(data: ByteArray, pattern: ByteArray, limit: Int = 100_000): Int {
-        if (pattern.isEmpty() || data.size < pattern.size) return 0
-        val first = pattern[0]
-        val end = data.size - pattern.size
-        var count = 0
-        var i = 0
-        outer@ while (i <= end) {
-            if (data[i] == first) {
-                for (j in 1 until pattern.size) {
-                    if (data[i + j] != pattern[j]) {
-                        i++
-                        continue@outer
-                    }
-                }
-                count++
-                if (count >= limit) return count
-                i += pattern.size
-            } else {
-                i++
-            }
-        }
-        return count
-    }
-
-    /** Scans one entry's bytes and emits the signature hits it produces. */
-    fun scanFile(fileLabel: String, data: ByteArray): List<RawHit> {
-        val hits = mutableListOf<RawHit>()
-
-        val descriptor = count(data, P_DESCRIPTOR)
-        val slashed = count(data, P_SLASHED)
-        val dotted = count(data, P_DOTTED)
-        val nav = count(data, P_NAV)
-        val navStores = count(data, P_NAV_STORES)
-        val blend = count(data, P_BLEND)
-        val glass = count(data, P_GLASS)
-        val edge = count(data, P_EDGE)
-        val url = count(data, P_URL)
-        val iu = count(data, P_IU)
-        val kong = count(data, P_KONG)
-
-        if (descriptor > 0) hits += RawHit(Signatures.ID_DEX_DESCRIPTOR, fileLabel, descriptor)
-        (slashed - descriptor).takeIf { it > 0 }?.let {
-            hits += RawHit(Signatures.ID_PKG_SLASHED, fileLabel, it)
-        }
-        (dotted - nav).takeIf { it > 0 }?.let {
-            hits += RawHit(Signatures.ID_PKG_DOTTED, fileLabel, it)
-        }
-        if (nav > 0) hits += RawHit(Signatures.ID_NAV_KEYS, fileLabel, nav)
-        if (navStores > 0) hits += RawHit(Signatures.ID_NAV_KEYS, fileLabel, navStores)
-        if (blend > 0) hits += RawHit(Signatures.ID_BLEND_SHADER, fileLabel, blend)
-        if (glass > 0) hits += RawHit(Signatures.ID_GLASS_SHADER, fileLabel, glass)
-        if (edge > 0) hits += RawHit(Signatures.ID_EDGE_STROKE, fileLabel, edge)
-        if (url > 0) hits += RawHit(Signatures.ID_REPO_URL, fileLabel, url)
-        // Generic tier (case-tolerant fragments; subsumes Miuix/MIUIX variants).
-        if (iu > 0) hits += RawHit(Signatures.ID_GENERIC, fileLabel, iu)
-        if (kong > 0) hits += RawHit(Signatures.ID_GENERIC, fileLabel, kong)
-
-        return hits
-    }
+    private val automaton by lazy { PatternAutomaton.build(Signatures.allPatterns) }
+    private val patternMeta by lazy { Signatures.allPatterns }
 
     /**
-     * Scans one APK file (base or split) into [out].
-     *
-     * @param apkFile the APK on disk (e.g. `/data/app/.../base.apk`).
-     * @param apkLabel short display label, used as a prefix for split entry names.
-     * @param isBase true when this is the base APK rather than an installed split.
+     * @param apkLabel display label of this APK file ("base.apk" or the split's name)
+     * @param isBase true for the base APK — in DEX_ONLY mode only its dex is read
+     * @param cancelled polled before every chunk; `true` aborts with [CancellationException]
      */
-    fun scanApk(apkFile: File, apkLabel: String, strategy: ScanStrategy, isBase: Boolean, out: MutableList<RawHit>) {
+    fun scanApk(
+        apkFile: File,
+        apkLabel: String,
+        strategy: ScanStrategy,
+        isBase: Boolean,
+        out: MutableList<RawEvidence>,
+        cancelled: () -> Boolean = { false },
+    ) {
         ZipFile(apkFile).use { zip ->
+            val buffer = ByteArray(CHUNK_BYTES)
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
+                if (cancelled()) throw CancellationException("scan cancelled")
                 val entry = entries.nextElement()
                 if (entry.isDirectory) continue
                 val name = entry.name
-                val scanThis = when (strategy) {
+
+                // Entry names carry the AGSL shader cache keys — always scanned.
+                sessionHitsFor(name.toByteArray())?.let { (counts, keys) ->
+                    counts.forEach { (id, count) -> out.add(RawHit(id, ENTRY_NAMES_LABEL, count)) }
+                    if (keys.isNotEmpty()) out.add(RawKeyHits(ENTRY_NAMES_LABEL, keys))
+                }
+
+                val scanContent = when (strategy) {
                     ScanStrategy.DEX_ONLY -> isBase && DEX_NAME.matches(name)
                     ScanStrategy.BALANCED ->
                         DEX_NAME.matches(name) || name == "resources.arsc" || name == "AndroidManifest.xml"
                     ScanStrategy.FULL -> true
                 }
-                if (!scanThis) continue
-                if (entry.size > MAX_ENTRY_BYTES) continue
-                val data = try {
-                    zip.getInputStream(entry).readBytes()
-                } catch (_: Exception) {
-                    continue
+                if (!scanContent || entry.size > MAX_ENTRY_BYTES) continue
+
+                val session = automaton.session()
+                try {
+                    zip.getInputStream(entry).use { stream ->
+                        while (true) {
+                            if (cancelled()) throw CancellationException("scan cancelled")
+                            val n = stream.read(buffer)
+                            if (n <= 0) break
+                            session.feed(buffer, 0, n)
+                        }
+                    }
+                    collect(if (isBase) name else "$apkLabel!$name", session, out)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Unreadable entry — skip it, the rest of the APK still counts.
                 }
-                val label = if (isBase) name else "$apkLabel!$name"
-                out += scanFile(label, data)
             }
         }
+    }
+
+    /** Scans a short byte blob (an entry name) and returns its hits, or null if none. */
+    private fun sessionHitsFor(data: ByteArray): Pair<Map<String, Int>, Set<Int>>? {
+        if (data.size > 4096) return null
+        val session = automaton.session()
+        session.feed(data, 0, data.size)
+        val counts = signatureCounts(session)
+        val keys = session.matchedKeys
+        if (counts.isEmpty() && keys.isEmpty()) return null
+        return counts to keys
+    }
+
+    /**
+     * Turns a finished session into raw evidence, de-duplicating overlapping
+     * signatures: `pkg_slashed` minus descriptor hits, `pkg_dotted` minus nav-key
+     * hits, and the raw nav-store key merged into the nav-key total.
+     */
+    private fun collect(fileLabel: String, session: PatternAutomaton.Session, out: MutableList<RawEvidence>) {
+        val counts = signatureCounts(session).toMutableMap()
+
+        val descriptorCount = counts[Signatures.ID_DEX_DESCRIPTOR] ?: 0
+        counts[Signatures.ID_PKG_SLASHED]?.let { slashed ->
+            val extra = slashed - descriptorCount
+            if (extra > 0) counts[Signatures.ID_PKG_SLASHED] = extra
+            else counts.remove(Signatures.ID_PKG_SLASHED)
+        }
+        val navCount = counts[Signatures.ID_NAV_KEYS] ?: 0
+        counts[Signatures.ID_PKG_DOTTED]?.let { dotted ->
+            val extra = dotted - navCount
+            if (extra > 0) counts[Signatures.ID_PKG_DOTTED] = extra
+            else counts.remove(Signatures.ID_PKG_DOTTED)
+        }
+        val rawStores = counts.remove(Signatures.ID_NAV_STORES_RAW) ?: 0
+        if (rawStores > 0) {
+            counts[Signatures.ID_NAV_KEYS] = navCount + rawStores
+        }
+
+        counts.forEach { (id, count) -> out.add(RawHit(id, fileLabel, count)) }
+        if (session.matchedKeys.isNotEmpty()) {
+            out.add(RawKeyHits(fileLabel, session.matchedKeys.toSet()))
+        }
+    }
+
+    private fun signatureCounts(session: PatternAutomaton.Session): Map<String, Int> {
+        val result = LinkedHashMap<String, Int>()
+        val counts = session.patternCounts
+        for (i in counts.indices) {
+            if (counts[i] > 0) {
+                val id = patternMeta[i].signatureId
+                result[id] = (result[id] ?: 0) + counts[i]
+            }
+        }
+        return result
     }
 }

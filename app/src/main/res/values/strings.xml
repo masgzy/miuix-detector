@@ -14,7 +14,7 @@
 
     <!-- Home -->
     <string name="empty_title">No scan yet</string>
-    <string name="empty_desc">Scan the installed apps for the miuix UI library (compose-miuix-ui/miuix). The detector itself is built with miuix, so it is found by the very same signatures — nothing is special-cased.</string>
+    <string name="empty_desc">Scan the installed apps for the miuix UI library (compose-miuix-ui/miuix). Full sweep or a selected subset — signatures are immune to code obfuscation.</string>
     <string name="empty_button">Start scan</string>
     <string name="scanning">Scanning %1$d / %2$d</string>
     <string name="scanning_current">Currently: %1$s</string>
@@ -23,19 +23,30 @@
     <string name="group_suspected">Suspected · %1$d</string>
     <string name="badge_confirmed">Confirmed</string>
     <string name="badge_suspected">Suspected</string>
+    <string name="badge_size_small">Badge: small</string>
+    <string name="badge_size_medium">Badge: medium</string>
+    <string name="badge_size_large">Badge: large</string>
     <string name="tag_system">System</string>
     <string name="clean_summary">%1$d more apps scanned, no miuix signature found</string>
     <string name="cached_tag">cache</string>
     <string name="stale_title">Settings changed</string>
     <string name="stale_desc">Scan strategy or scope has changed. Rescan to apply the new settings.</string>
-    <string name="self_note_title">This detector uses miuix too</string>
-    <string name="self_note_desc">It appears in its own scan result — found purely by signature, its package name is never special-cased.</string>
+
+    <!-- App picker -->
+    <string name="picker_title">Select apps</string>
+    <string name="picker_pick_and_scan">Pick apps to scan…</string>
+    <string name="picker_search">Filter by name or package</string>
+    <string name="picker_selected_count">%1$d selected</string>
+    <string name="picker_show_system">Show / hide system apps</string>
+    <string name="picker_start">Start scan</string>
+    <string name="picker_toggle_all">Select all / none</string>
 
     <!-- Detail -->
     <string name="section_features">Matched signatures</string>
     <string name="section_apk">APK info</string>
     <string name="section_actions">Actions</string>
     <string name="hit_summary">×%1$d in %2$s</string>
+    <string name="hit_summary_samples">×%1$d in %2$s · %3$s</string>
     <string name="field_package">Package</string>
     <string name="field_version">Version</string>
     <string name="field_confidence">Confidence</string>
@@ -61,7 +72,8 @@
     <string name="sig_glass_shader">miuix-glass/material glass shader keys</string>
     <string name="sig_edge_stroke">miuix-material edge-stroke shader key</string>
     <string name="sig_repo_url">miuix repository URL reference</string>
-    <string name="sig_generic">miuix-related strings (case-insensitive)</string>
+    <string name="sig_author_ref">miuix author reference (YuKongA)</string>
+    <string name="sig_compose_keys">miuix Composable group keys (obfuscation-proof)</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -80,6 +92,10 @@
     <string name="settings_clear_cache">Clear cache</string>
     <string name="settings_clear_cache_desc">%1$d entries</string>
     <string name="cache_cleared">Cache cleared</string>
+
+    <string name="settings_display_section">Display</string>
+    <string name="settings_normalize_version">Normalize version strings</string>
+    <string name="settings_normalize_version_desc">Strip a built-in leading v so it does not show as vv2.30</string>
     <string name="settings_export_section">Export</string>
     <string name="settings_export">Export report</string>
     <string name="settings_export_desc">Share a text report of the last scan</string>
@@ -99,6 +115,7 @@
     <string name="report_scope">Scope: %1$s</string>
     <string name="report_scope_user">User apps only</string>
     <string name="report_scope_all">User + system apps</string>
+    <string name="report_scope_selected">%1$d selected apps</string>
     <string name="report_summary">Apps scanned: %1$d · detected: %2$d</string>
     <string name="share_via">Share report via</string>
 </resources>
