@@ -4,6 +4,20 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。Release 页面的发布说明即由对应版本的章节自动生成。
 
+## [1.0.0-alpha.2] - 2026-12-05
+
+### Added / 新增
+
+- 签名密钥迁入 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库不再包含任何密钥（原公开密钥已移除）；签名身份保持不变，历史版本可直接覆盖升级。`build.gradle.kts` 中的硬编码凭据已全部移除
+
+### Fixed / 修复
+
+- 竞态/主线程：扫描结果缓存改为后台线程异步持久化（原子写：临时文件 + 重命名，进程被杀不再产生损坏缓存）；应用启动时后台预热缓存，设置页与缓存命中路径不再在主线程读文件；「清除缓存」「导出报告」移入协程，主线程零文件 IO
+- UI：导航栈改为可保存状态——旋转屏幕或进程重建后不再被重置回主页
+- 逻辑：base.apk 判定改用路径而非文件名，规避个别 OEM 将 base 安装为其他名字时 DEX_ONLY 策略漏扫其 dex 的问题
+- UI：扫描进行中时顶栏刷新按钮置为禁用态（此前是可点击但无响应）
+- 文档：修正 README 置信度规则描述（组合键阈值：小 APK ≥2，大 APK ≥3，与代码一致）
+
 ## [1.0.0-alpha.1] - 2026-12-05
 
 1.0.0 线的首个公开预览版。自本版本起版本号从 1.1.1 重排为 SemVer 预发布版（versionCode 4，保持单调递增，历史版本可直接覆盖安装）。

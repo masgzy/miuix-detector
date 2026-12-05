@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -25,6 +26,9 @@ import io.github.masgzy.miuixdetector.data.BadgeSize
 import io.github.masgzy.miuixdetector.data.Confidence
 import io.github.masgzy.miuixdetector.data.ScanStrategy
 import io.github.masgzy.miuixdetector.util.Report
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -51,6 +55,7 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
     // Bumped after "clear cache" so the entry count summary recomposes.
     var cacheVersion by remember { mutableIntStateOf(0) }
     val cacheEntries = remember(cacheVersion, config, state.scannedTotal) { viewModel.cacheSize }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -121,9 +126,11 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
                         title = stringResource(R.string.settings_clear_cache),
                         summary = stringResource(R.string.settings_clear_cache_desc, cacheEntries),
                         onClick = {
-                            viewModel.clearCache()
-                            cacheVersion++
-                            Toast.makeText(context, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                viewModel.clearCache()
+                                cacheVersion++
+                                Toast.makeText(context, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
+                            }
                         },
                     )
                 }
@@ -184,12 +191,14 @@ fun SettingsScreen(viewModel: ScanViewModel, onBack: () -> Unit) {
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             } else {
-                                Report.writeReport(context, state, normalizeVersion)?.let { file ->
-                                    Report.shareFile(
-                                        context,
-                                        file,
-                                        context.getString(R.string.share_via),
-                                    )
+                                scope.launch {
+                                    // Report generation does file IO — keep it off the main thread.
+                                    val file = withContext(Dispatchers.IO) {
+                                        Report.writeReport(context, state, normalizeVersion)
+                                    }
+                                    file?.let {
+                                        Report.shareFile(context, it, context.getString(R.string.share_via))
+                                    }
                                 }
                             }
                         },

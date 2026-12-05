@@ -13,12 +13,15 @@ import io.github.masgzy.miuixdetector.data.SettingsStore
 import io.github.masgzy.miuixdetector.data.confidenceRank
 import io.github.masgzy.miuixdetector.engine.ScanEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class ScanViewModel(app: Application) : AndroidViewModel(app) {
@@ -55,6 +58,16 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var scanJob: Job? = null
+
+    init {
+        // Preload the persisted cache off the main thread, so settings screens and
+        // cache-hit scans never read the file on the UI thread.
+        viewModelScope.launch(Dispatchers.IO) { cache.warmUp() }
+    }
+
+    /** Persists pending cache entries off the main thread; safe even when cancelled. */
+    private suspend fun flushCache() =
+        withContext(NonCancellable + Dispatchers.IO) { cache.flush().get() }
 
     /**
      * Starts a full sweep ([selectedPackages] null) or a scan of the selected
@@ -95,15 +108,15 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 )
                 _state.update { it.copy(phase = Phase.DONE, scannedTotal = it.scanned) }
-                cache.flush()
+                flushCache()
             } catch (e: CancellationException) {
                 _state.update { it.copy(phase = Phase.CANCELLED, scannedTotal = it.scanned) }
-                cache.flush()
+                flushCache()
             } catch (e: Exception) {
                 _state.update {
                     it.copy(phase = Phase.DONE, scannedTotal = it.scanned, error = e.message ?: e.javaClass.simpleName)
                 }
-                cache.flush()
+                flushCache()
             }
         }
     }
@@ -136,7 +149,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                             )
                     )
                 }
-                cache.flush()
+                flushCache()
             }
             onDone(result)
         }
@@ -148,7 +161,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     fun setNormalizeVersion(normalize: Boolean) = settingsStore.setNormalizeVersion(normalize)
     fun setBadgeSize(size: BadgeSize) = settingsStore.setBadgeSize(size)
 
-    fun clearCache() = cache.clear()
+    /** Clears the persisted cache; call from a coroutine (does file IO). */
+    suspend fun clearCache() = withContext(Dispatchers.IO) { cache.clear() }
 
     val cacheSize: Int
         get() = cache.size

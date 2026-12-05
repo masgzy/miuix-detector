@@ -45,7 +45,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 > [!TIP]
-> 签名密钥公开存放于仓库内（见下文「说明」），因此 **GitHub Actions 构建的 APK 与本地构建的 APK 签名完全一致**，可以在不同来源之间直接覆盖升级。
+> 签名密钥只存于 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库内不含任何密钥；签名身份自首个版本起保持不变，因此 **Actions 构建的 APK 可与历史版本直接覆盖升级**。
 
 ## 🔍 检测原理 / How detection works
 
@@ -63,7 +63,7 @@ sha256sum -c SHA256SUMS.txt
 | miuix 仓库 URL 引用 | `github.com/compose-miuix-ui/` | 疑似 | ✅ |
 | miuix 作者引用 | `YuKongA` | 疑似 | ✅ |
 
-**置信度规则**：命中任一确认级字符串特征 → **确认**；组合键特征 ≥3 个（大 APK ≥2）独立命中 → **确认**（单个组合键 + 其他确认特征同样确认）；仅命中疑似级特征 → **疑似**；否则 → 未检出。
+**置信度规则**：命中任一确认级字符串特征 → **确认**；组合键特征 ≥3 个（小 APK ≥2）独立命中 → **确认**（单个组合键 + 其他确认特征同样确认）；仅命中疑似级特征 → **疑似**；否则 → 未检出。
 
 签名经过 7 个已知 miuix 应用（KernelSU、SukiSU-Nova、NPatch、LSPrivilege、NekoPort、AnythingMobile 等，含 R8 混淆版）与 3 个非 miuix 应用（NewPipe、ReadYou、LibreTube）实测验证：正例全部检出，负例零误报。
 
@@ -82,7 +82,7 @@ sha256sum -c SHA256SUMS.txt
 
 ```bash
 ./gradlew assembleDebug    # debug APK
-./gradlew assembleRelease  # release APK（仓库内公开签名密钥，见下）
+./gradlew assembleRelease  # release APK（环境变量或 keystore/keystore.properties 签名，见下）
 ```
 
 ### CI / CD
@@ -124,7 +124,7 @@ git tag vX.Y.Z && git push origin main vX.Y.Z
 
 ## 📜 说明 / Notes
 
-- **公开签名密钥**：`keystore/miuix-detector.jks` 有意提交进仓库（本应用无任何机密、无危险权限），保证 CI 构建的 release APK 拥有稳定签名、可直接覆盖升级。若要自行分发，请替换为自己的密钥。
+- **签名密钥管理**：密钥不入库。CI 从 secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）解码注入；本地构建可在 `keystore/keystore.properties`（已 gitignore）配置 `storeFile` / `storePassword` / `keyAlias` / `keyPassword`，或通过同名环境变量提供；两者都没有时 release APK 保持未签名。签名身份保持稳定，历史版本可直接覆盖升级。
 - 本项目 UI 使用 [miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0），项目代码以 [GPL-3.0](LICENSE) 许可发布。
 
 ## 🙏 致谢 / Acknowledgements

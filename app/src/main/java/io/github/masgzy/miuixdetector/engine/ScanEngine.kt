@@ -172,7 +172,9 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
         for ((file, label) in apkFiles) {
             if (!file.canRead()) continue
             val ok = runCatching {
-                ApkScanner.scanApk(file, label, config.strategy, isBase = label == "base.apk", raw, buffer = buffer) {
+                // Base-APK detection by path, not file name: some OEM builds install
+                // the base under a different name, and DEX_ONLY would skip its dex.
+                ApkScanner.scanApk(file, label, config.strategy, isBase = file.path == ai.sourceDir, raw, buffer = buffer) {
                     checkCancelled()
                     false
                 }

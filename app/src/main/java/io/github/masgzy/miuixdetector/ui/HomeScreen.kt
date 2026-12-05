@@ -72,7 +72,10 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.picker_title),
                         )
                     }
-                    IconButton(onClick = { if (state.phase != Phase.SCANNING) onStartScan() }) {
+                    IconButton(
+                        onClick = onStartScan,
+                        enabled = state.phase != Phase.SCANNING,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
                             contentDescription = stringResource(R.string.action_rescan),

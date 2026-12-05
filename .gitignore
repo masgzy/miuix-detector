@@ -10,3 +10,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk.idsig
+keystore/*.jks
+keystore/*.keystore
+keystore/*.properties
+keystore/ci-release.jks

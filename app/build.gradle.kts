@@ -1,12 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-// SemVer from this release on: 1.0.0-alpha.1 is the first public preview of the
-// 1.0.0 line. versionCode keeps increasing so installed builds upgrade in place.
-val appVersionName = "1.0.0-alpha.1"
-val appVersionCode = 4
+// SemVer from this release on: 1.0.0-alpha.N are the public previews of the 1.0.0
+// line. versionCode keeps increasing so installed builds upgrade in place.
+val appVersionName = "1.0.0-alpha.2"
+val appVersionCode = 5
 
 android {
     namespace = "io.github.masgzy.miuixdetector"
@@ -20,14 +22,37 @@ android {
         versionName = appVersionName
     }
 
-    // The release keystore is intentionally committed: this app carries no secrets, and a
-    // public, stable signing identity lets the GitHub-CI-built APKs upgrade in place.
+    // Signing credentials, in priority order — none of them live in the repository:
+    //  1. Environment (GitHub Actions secrets: KEYSTORE_FILE / KEYSTORE_PASSWORD /
+    //     KEY_ALIAS / KEY_PASSWORD, keystore decoded from KEYSTORE_BASE64 by the workflow)
+    //  2. keystore/keystore.properties — local, gitignored convenience for dev builds
+    //  3. Neither → the release APK stays unsigned
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("keystore/miuix-detector.jks")
-            storePassword = "miuix-detector"
-            keyAlias = "miuix-detector"
-            keyPassword = "miuix-detector"
+            val env = System.getenv()
+            val envStore = env["KEYSTORE_FILE"]?.takeIf { it.isNotBlank() }
+            val envPass = env["KEYSTORE_PASSWORD"]?.takeIf { it.isNotBlank() }
+            val envAlias = env["KEY_ALIAS"]?.takeIf { it.isNotBlank() }
+            val envKeyPass = env["KEY_PASSWORD"]?.takeIf { it.isNotBlank() }
+            if (envStore != null && envPass != null && envAlias != null && envKeyPass != null) {
+                storeFile = rootProject.file(envStore)
+                storePassword = envPass
+                keyAlias = envAlias
+                keyPassword = envKeyPass
+            } else {
+                val props = Properties()
+                val propFile = rootProject.file("keystore/keystore.properties")
+                if (propFile.exists()) {
+                    propFile.inputStream().use { props.load(it) }
+                }
+                if (!props.isEmpty) {
+                    // storeFile resolves inside keystore/ (the properties file's own dir)
+                    storeFile = File(rootProject.projectDir, "keystore/${props.getProperty("storeFile")}")
+                    storePassword = props.getProperty("storePassword")
+                    keyAlias = props.getProperty("keyAlias")
+                    keyPassword = props.getProperty("keyPassword")
+                }
+            }
         }
     }
 
@@ -39,7 +64,7 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
         debug {
             applicationIdSuffix = ".debug"

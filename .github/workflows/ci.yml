@@ -26,10 +26,38 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      # The signing key lives only in repo secrets — never in the repository.
+      # Fork PRs cannot read them, so they build the debug APK only.
+      - name: Restore signing key from secrets
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p keystore
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/ci-release.jks
+            test -s keystore/ci-release.jks || { echo "::error::KEYSTORE_BASE64 is set but not a valid keystore"; exit 1; }
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::KEYSTORE_BASE64 unavailable (fork PR or missing secret) — building debug only"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build APKs (debug + release)
+        if: steps.keystore.outputs.available == 'true'
+        env:
+          KEYSTORE_FILE: keystore/ci-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleDebug assembleRelease --stacktrace
 
+      - name: Build debug APK (no signing secret available)
+        if: steps.keystore.outputs.available != 'true'
+        run: ./gradlew assembleDebug --stacktrace
+
       - name: Check APK signatures
+        if: steps.keystore.outputs.available == 'true'
         run: |
           ls -la app/build/outputs/apk/debug/ app/build/outputs/apk/release/
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -45,6 +73,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload release APK
+        if: steps.keystore.outputs.available == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: miuix-detector-release
