@@ -116,7 +116,7 @@ private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit, onOpenP
     ) {
         Spacer(Modifier.height(48.dp))
         Image(
-            painter = painterResource(R.drawable.ic_logo_blue),
+            painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = null,
             modifier = Modifier.size(96.dp),
         )

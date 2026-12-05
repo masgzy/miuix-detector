@@ -57,11 +57,17 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
                 pm.getInstalledPackages(0)
             } catch (e: Exception) {
                 emptyList()
-            }
-            installed.filter { pi ->
+            }.filter { pi ->
                 val ai = pi.applicationInfo
                 ai != null && (config.includeSystem || (ai.flags and ApplicationInfo.FLAG_SYSTEM) == 0)
             }
+            // User apps are enqueued first: on a cold scan the rows the user
+            // actually looks for stream in before the long tail of system apps.
+            val (userApps, systemApps) = installed.partition {
+                val flags = it.applicationInfo?.flags ?: 0
+                (flags and ApplicationInfo.FLAG_SYSTEM) == 0
+            }
+            userApps + systemApps
         } else {
             packageFilter.mapNotNull { pkg ->
                 runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull()
@@ -81,10 +87,12 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
         val dispatcher = Dispatchers.IO.limitedParallelism(workers)
         repeat(workers) {
             launch(dispatcher) {
+                // One read buffer per worker, shared across every APK it scans.
+                val buffer = ApkScanner.newBuffer()
                 for (pi in work) {
                     val ctx = currentCoroutineContext()
                     try {
-                        val (result, fromCache) = scanPackageInfo(pi, config, force = false) {
+                        val (result, fromCache) = scanPackageInfo(pi, config, force = false, buffer = buffer) {
                             ctx.ensureActive()
                         }
                         synchronized(results) { results.add(result) }
@@ -118,7 +126,9 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
         withContext(Dispatchers.IO) {
             val ctx = currentCoroutineContext()
             val pi = pm.getPackageInfo(packageName, 0)
-            scanPackageInfo(pi, config, force = true) { ctx.ensureActive() }.first
+            scanPackageInfo(pi, config, force = true, buffer = ApkScanner.newBuffer()) {
+                ctx.ensureActive()
+            }.first
         }
 
     /**
@@ -130,22 +140,26 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
         pi: PackageInfo,
         config: ScanConfig,
         force: Boolean,
+        buffer: ByteArray,
         checkCancelled: () -> Unit,
     ): Pair<AppScanResult, Boolean> {
         checkCancelled()
         val start = SystemClock.elapsedRealtime()
         val ai = pi.applicationInfo ?: throw IllegalArgumentException("no applicationInfo for ${pi.packageName}")
 
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+        val cacheKey = ResultCache.keyFor(pi.packageName, versionCode, pi.lastUpdateTime, config.strategy)
+
+        // Cache hits return before any label resolution — the cached row already
+        // carries the label, so warm rescans skip the work entirely.
+        if (config.useCache && !force) {
+            cache.get(cacheKey)?.let { return it to true }
+        }
+
         val label = try {
             pm.getApplicationLabel(ai).toString().ifEmpty { pi.packageName }
         } catch (e: Exception) {
             pi.packageName
-        }
-        val versionCode = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
-        val cacheKey = ResultCache.keyFor(pi.packageName, versionCode, pi.lastUpdateTime, config.strategy)
-
-        if (config.useCache && !force) {
-            cache.get(cacheKey)?.let { return it to true }
         }
 
         val apkFiles = ArrayList<Pair<File, String>>(4)
@@ -158,7 +172,7 @@ class ScanEngine(private val context: Context, private val cache: ResultCache) {
         for ((file, label) in apkFiles) {
             if (!file.canRead()) continue
             val ok = runCatching {
-                ApkScanner.scanApk(file, label, config.strategy, isBase = label == "base.apk", raw) {
+                ApkScanner.scanApk(file, label, config.strategy, isBase = label == "base.apk", raw, buffer = buffer) {
                     checkCancelled()
                     false
                 }

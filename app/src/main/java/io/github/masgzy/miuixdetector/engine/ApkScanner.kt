@@ -40,6 +40,8 @@ object ApkScanner {
     /**
      * @param apkLabel display label of this APK file ("base.apk" or the split's name)
      * @param isBase true for the base APK — in DEX_ONLY mode only its dex is read
+     * @param buffer reusable read buffer; workers pass a shared one to avoid a
+     *   fresh 1 MiB allocation per APK
      * @param cancelled polled before every chunk; `true` aborts with [CancellationException]
      */
     fun scanApk(
@@ -48,10 +50,14 @@ object ApkScanner {
         strategy: ScanStrategy,
         isBase: Boolean,
         out: MutableList<RawEvidence>,
+        buffer: ByteArray = ByteArray(CHUNK_BYTES),
         cancelled: () -> Boolean = { false },
     ) {
         ZipFile(apkFile).use { zip ->
-            val buffer = ByteArray(CHUNK_BYTES)
+            // Both sessions are reused across entries (reset before every feed),
+            // so an APK with thousands of entries costs no per-entry allocations.
+            val nameSession = automaton.session()
+            val contentSession = automaton.session()
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 if (cancelled()) throw CancellationException("scan cancelled")
@@ -60,7 +66,7 @@ object ApkScanner {
                 val name = entry.name
 
                 // Entry names carry the AGSL shader cache keys — always scanned.
-                sessionHitsFor(name.toByteArray())?.let { (counts, keys) ->
+                sessionHitsFor(name.toByteArray(), nameSession)?.let { (counts, keys) ->
                     counts.forEach { (id, count) -> out.add(RawHit(id, ENTRY_NAMES_LABEL, count)) }
                     if (keys.isNotEmpty()) out.add(RawKeyHits(ENTRY_NAMES_LABEL, keys))
                 }
@@ -73,7 +79,8 @@ object ApkScanner {
                 }
                 if (!scanContent || entry.size > MAX_ENTRY_BYTES) continue
 
-                val session = automaton.session()
+                val session = contentSession
+                session.reset()
                 try {
                     zip.getInputStream(entry).use { stream ->
                         while (true) {
@@ -93,10 +100,16 @@ object ApkScanner {
         }
     }
 
+    /** A reusable 1 MiB read buffer, so worker threads share one across APKs. */
+    fun newBuffer(): ByteArray = ByteArray(CHUNK_BYTES)
+
     /** Scans a short byte blob (an entry name) and returns its hits, or null if none. */
-    private fun sessionHitsFor(data: ByteArray): Pair<Map<String, Int>, Set<Int>>? {
+    private fun sessionHitsFor(
+        data: ByteArray,
+        session: PatternAutomaton.Session,
+    ): Pair<Map<String, Int>, Set<Int>>? {
         if (data.size > 4096) return null
-        val session = automaton.session()
+        session.reset()
         session.feed(data, 0, data.size)
         val counts = signatureCounts(session)
         val keys = session.matchedKeys

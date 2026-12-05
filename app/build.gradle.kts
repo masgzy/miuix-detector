@@ -3,8 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val appVersionName = "1.1.1"
-val appVersionCode = 3
+// SemVer from this release on: 1.0.0-alpha.1 is the first public preview of the
+// 1.0.0 line. versionCode keeps increasing so installed builds upgrade in place.
+val appVersionName = "1.0.0-alpha.1"
+val appVersionCode = 4
 
 android {
     namespace = "io.github.masgzy.miuixdetector"
