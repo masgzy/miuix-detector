@@ -7,7 +7,7 @@ package io.github.masgzy.miuixdetector.engine
  * The classic goto/fail/output structure is resolved into a flat full-DFA table
  * (`dfa[state * 256 + byte]`), so a scan pass costs one array lookup per byte with
  * no per-state indirection. Sessions are allocation-free apart from their fixed
- * buffers, which lets [feed] stream a file in 1 MiB chunks without re-scanning
+ * buffers, which lets [feed] stream a file in MiB-sized chunks without re-scanning
  * chunk boundaries: [prev] keeps the last 5 fed bytes so the const/32 opcode
  * check for 4-byte key literals works across chunk seams.
  */

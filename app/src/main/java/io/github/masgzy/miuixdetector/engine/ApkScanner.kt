@@ -22,11 +22,11 @@ data class RawKeyHits(val fileLabel: String, val keys: Set<Int>) : RawEvidence
  * surface without reading one byte of content. Entry *content* is selected by
  * [ScanStrategy]: dex only for the base APK, dex + resources.arsc +
  * AndroidManifest.xml for all APKs, or everything — capped at 256 MiB per entry and
- * streamed in 1 MiB chunks, with cancellation checked before every chunk.
+ * streamed in 2 MiB chunks, with cancellation checked before every chunk.
  */
 object ApkScanner {
 
-    private const val CHUNK_BYTES = 1 shl 20
+    private const val CHUNK_BYTES = 2 shl 20  // 2 MiB: halves read() calls per entry
     private const val MAX_ENTRY_BYTES = 268435456L
 
     /** Label used for evidence found in entry names rather than entry content. */
@@ -41,7 +41,7 @@ object ApkScanner {
      * @param apkLabel display label of this APK file ("base.apk" or the split's name)
      * @param isBase true for the base APK — in DEX_ONLY mode only its dex is read
      * @param buffer reusable read buffer; workers pass a shared one to avoid a
-     *   fresh 1 MiB allocation per APK
+     *   fresh 2 MiB allocation per APK
      * @param cancelled polled before every chunk; `true` aborts with [CancellationException]
      */
     fun scanApk(
@@ -100,7 +100,7 @@ object ApkScanner {
         }
     }
 
-    /** A reusable 1 MiB read buffer, so worker threads share one across APKs. */
+    /** A reusable 2 MiB read buffer, so worker threads share one across APKs. */
     fun newBuffer(): ByteArray = ByteArray(CHUNK_BYTES)
 
     /** Scans a short byte blob (an entry name) and returns its hits, or null if none. */

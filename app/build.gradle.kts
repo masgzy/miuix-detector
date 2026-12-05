@@ -7,8 +7,8 @@ plugins {
 
 // SemVer from this release on: 1.0.0-alpha.N are the public previews of the 1.0.0
 // line. versionCode keeps increasing so installed builds upgrade in place.
-val appVersionName = "1.0.0-alpha.2"
-val appVersionCode = 5
+val appVersionName = "1.0.0-alpha.3"
+val appVersionCode = 6
 
 android {
     namespace = "io.github.masgzy.miuixdetector"

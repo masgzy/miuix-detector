@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.masgzy.miuixdetector.R
@@ -93,7 +95,14 @@ fun HomeScreen(
     ) { padding ->
         when (state.phase) {
             Phase.IDLE -> IdleContent(padding, onStartScan, onOpenPicker)
-            Phase.SCANNING -> ScanningContent(padding, state, onCancelScan)
+            Phase.SCANNING -> ScanningContent(
+                padding = padding,
+                state = state,
+                normalizeVersion = normalizeVersion,
+                badgeSize = badgeSize,
+                onCancelScan = onCancelScan,
+                onOpenDetail = onOpenDetail,
+            )
             Phase.DONE, Phase.CANCELLED -> ResultsContent(
                 padding = padding,
                 state = state,
@@ -154,41 +163,64 @@ private fun IdleContent(padding: PaddingValues, onStartScan: () -> Unit, onOpenP
 }
 
 @Composable
-private fun ScanningContent(padding: PaddingValues, state: ScanViewModel.UiState, onCancelScan: () -> Unit) {
+private fun ScanningContent(
+    padding: PaddingValues,
+    state: ScanViewModel.UiState,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
+    onCancelScan: () -> Unit,
+    onOpenDetail: (String) -> Unit,
+) {
     Column(
         modifier = Modifier
             .padding(padding)
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxSize(),
     ) {
-        Spacer(Modifier.height(48.dp))
+        // Compact live header: progress, counter, current app, cancel.
         LinearProgressIndicator(
             progress = if (state.total > 0) state.scanned.toFloat() / state.total else 0f,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.scanning, state.scanned, state.total),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
-        )
-        if (state.currentLabel.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.scanning_current, state.currentLabel),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.scanning, state.scanned, state.total),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (state.currentLabel.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.scanning_current, state.currentLabel),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(onClick = onCancelScan) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.action_cancel),
+                )
+            }
         }
-        Spacer(Modifier.height(32.dp))
-        Button(onClick = onCancelScan) {
-            Icon(
-                painter = painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.action_cancel),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(text = stringResource(R.string.action_cancel))
+        // Detected apps stream in below while the scan is still running — no need
+        // to wait for the sweep to finish to see the first hits.
+        if (state.results.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                resultGroups(state.results, normalizeVersion, badgeSize, onOpenDetail)
+            }
         }
     }
 }
@@ -213,8 +245,6 @@ private fun ResultsContent(
             it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
         }
     }
-    val confirmed = filtered.filter { it.confidence == Confidence.CONFIRMED }
-    val suspected = filtered.filter { it.confidence == Confidence.SUSPECTED }
     val stale = state.configUsed != null && state.configUsed != config
     val cleanCount = (state.scannedTotal - state.results.size).coerceAtLeast(0)
 
@@ -254,7 +284,7 @@ private fun ResultsContent(
                     )
                 }
             }
-            if (confirmed.isEmpty() && suspected.isEmpty()) {
+            if (filtered.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -278,40 +308,7 @@ private fun ResultsContent(
                     }
                 }
             } else {
-                if (confirmed.isNotEmpty()) {
-                    item { SmallTitle(text = stringResource(R.string.group_confirmed, confirmed.size)) }
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            confirmed.forEachIndexed { index, result ->
-                                if (index > 0) {
-                                    ItemDivider()
-                                }
-                                ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
-                            }
-                        }
-                    }
-                }
-                if (suspected.isNotEmpty()) {
-                    item { SmallTitle(text = stringResource(R.string.group_suspected, suspected.size)) }
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            suspected.forEachIndexed { index, result ->
-                                if (index > 0) {
-                                    ItemDivider()
-                                }
-                                ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
-                            }
-                        }
-                    }
-                }
+                resultGroups(filtered, normalizeVersion, badgeSize, onOpenDetail)
                 if (cleanCount > 0) {
                     item {
                         Text(
@@ -321,6 +318,51 @@ private fun ResultsContent(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Grouped CONFIRMED / SUSPECTED rows, shared by the results list and the live scan list. */
+private fun LazyListScope.resultGroups(
+    results: List<AppScanResult>,
+    normalizeVersion: Boolean,
+    badgeSize: BadgeSize,
+    onOpenDetail: (String) -> Unit,
+) {
+    val confirmed = results.filter { it.confidence == Confidence.CONFIRMED }
+    val suspected = results.filter { it.confidence == Confidence.SUSPECTED }
+    if (confirmed.isNotEmpty()) {
+        item { SmallTitle(text = stringResource(R.string.group_confirmed, confirmed.size)) }
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                confirmed.forEachIndexed { index, result ->
+                    if (index > 0) {
+                        ItemDivider()
+                    }
+                    ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
+                }
+            }
+        }
+    }
+    if (suspected.isNotEmpty()) {
+        item { SmallTitle(text = stringResource(R.string.group_suspected, suspected.size)) }
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                suspected.forEachIndexed { index, result ->
+                    if (index > 0) {
+                        ItemDivider()
+                    }
+                    ResultRow(result = result, normalizeVersion = normalizeVersion, badgeSize = badgeSize, onOpenDetail = onOpenDetail)
                 }
             }
         }
