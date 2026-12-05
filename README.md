@@ -45,7 +45,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 > [!TIP]
-> 签名密钥只存于 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库内不含任何密钥；签名身份自首个版本起保持不变，因此 **Actions 构建的 APK 可与历史版本直接覆盖升级**。
+> 签名密钥只存于 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库内不含任何密钥。自 `v1.0.0-alpha.2` 起签名密钥已更换（证书 `CN=AnythingMobile`），与更早版本（≤ `v1.0.0-alpha.1`）**签名不同**：从旧版本升级需先卸载再安装，`v1.0.0-alpha.2` 起的版本之间可直接覆盖升级。
 
 ## 🔍 检测原理 / How detection works
 
@@ -124,7 +124,7 @@ git tag vX.Y.Z && git push origin main vX.Y.Z
 
 ## 📜 说明 / Notes
 
-- **签名密钥管理**：密钥不入库。CI 从 secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）解码注入；本地构建可在 `keystore/keystore.properties`（已 gitignore）配置 `storeFile` / `storePassword` / `keyAlias` / `keyPassword`，或通过同名环境变量提供；两者都没有时 release APK 保持未签名。签名身份保持稳定，历史版本可直接覆盖升级。
+- **签名密钥管理**：密钥不入库。CI 从 secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`）解码注入；本地构建可在 `keystore/keystore.properties`（已 gitignore）配置 `storeFile` / `storePassword` / `keyAlias` / `keyPassword`，或通过同名环境变量提供；两者都没有时 release APK 保持未签名。注意 `v1.0.0-alpha.2` 更换了签名密钥，更早的安装需先卸载（详见 CHANGELOG）。
 - 本项目 UI 使用 [miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0），项目代码以 [GPL-3.0](LICENSE) 许可发布。
 
 ## 🙏 致谢 / Acknowledgements

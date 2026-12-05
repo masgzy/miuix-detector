@@ -8,7 +8,11 @@
 
 ### Added / 新增
 
-- 签名密钥迁入 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库不再包含任何密钥（原公开密钥已移除）；签名身份保持不变，历史版本可直接覆盖升级。`build.gradle.kts` 中的硬编码凭据已全部移除
+- 签名密钥迁入 GitHub Actions secrets（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），仓库不再包含任何密钥（原公开密钥已移除）。`build.gradle.kts` 中的硬编码凭据已全部移除；本地构建可用 `keystore/keystore.properties`（已 gitignore）或同名环境变量
+
+### ⚠️ 签名变更 / Signing key changed
+
+- 自本版本起，发布产物改用仓库 secrets 中配置的签名密钥（证书 `CN=AnythingMobile`）。**签名与历史版本（≤ v1.0.0-alpha.1）不同**：Android 不允许跨签名覆盖安装，已安装旧版本的用户需**先卸载再安装**本版本。扫描结果缓存不受影响（缓存按应用签名无关的包名/版本键存取）
 
 ### Fixed / 修复
 
