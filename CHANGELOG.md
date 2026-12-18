@@ -4,6 +4,13 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。Release 页面的发布说明即由对应版本的章节自动生成。
 
+## [1.0.0-alpha.4+sig] - 2026-12-19
+
+### ⚠️ Signing key change / 签名密钥更换
+
+- 发布包改用新的独立项目签名密钥。此前共享密钥存在泄露风险，目前没有已知的实际泄露事件。Android 不允许不同签名证书直接覆盖安装；请备份需要保留的数据，卸载旧版后安装本版。兼容设备可尝试 [LSPosed CorePatch N](https://github.com/LSPosed/CorePatch/releases)，但兼容性不作保证。
+- This release uses the replacement project signing key. The previous shared key had a risk of exposure; no actual leak is known. Android may require uninstalling the previous app before installation. Compatible devices may try CorePatch N; compatibility is not guaranteed.
+
 ## [1.0.0-alpha.3] - 2026-12-05
 
 ### Fixed / 修复

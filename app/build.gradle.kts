@@ -7,8 +7,8 @@ plugins {
 
 // SemVer from this release on: 1.0.0-alpha.N are the public previews of the 1.0.0
 // line. versionCode keeps increasing so installed builds upgrade in place.
-val appVersionName = "1.0.0-alpha.3"
-val appVersionCode = 6
+val appVersionName = "1.0.0-alpha.4+sig"
+val appVersionCode = 7
 
 android {
     namespace = "io.github.masgzy.miuixdetector"
@@ -64,6 +64,13 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
+        }
+        create("ci") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".ci"
+            versionNameSuffix = "-ci"
+            matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
         debug {
