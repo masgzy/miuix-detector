@@ -26,10 +26,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Verify tag matches versionName
         run: |
-          VERSION=$(sed -nE 's/^[[:space:]]*val appVersionName = "([^"]+)".*/\\1/p' app/build.gradle.kts | head -1)
+          VERSION=$(sed -nE 's/^[[:space:]]*val appVersionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
           test "$VERSION" = "${GITHUB_REF_NAME#v}" || { echo "::error::Tag version does not match Gradle versionName"; exit 1; }
       - name: Run release tests
-        run: ./gradlew testReleaseUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace
       - name: Build unsigned Release APKs
         run: ./gradlew assembleDebug assembleRelease --stacktrace
       - uses: actions/upload-artifact@v7
